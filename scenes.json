@@ -10,5 +10,17 @@
       "Rain",
       "Sound"
     ]
+  },
+  {
+    "name": "Emberwick Tower",
+    "path": "emberwick/",
+    "thumb": "thumbs/emberwick.jpg",
+    "description": "The firelit common room of a castle tower. A cat asleep on the hearth, a chess set that plays itself, a quill at work, drifting lanterns and living paintings inside; snowy highlands outside.",
+    "alt": "A stone tower room at night with a lit fireplace under a lantern crest, green curtains at two arched windows, armchairs and a round patterned rug",
+    "tags": [
+      "Night / day",
+      "Snow",
+      "Music"
+    ]
   }
 ]
