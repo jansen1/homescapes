@@ -47,7 +47,7 @@ footer b{color:var(--ink);font-weight:500}
     <p class="lede">Pick a place. Each one opens in this browser; tap <b style="color:var(--ink);font-weight:500">Enter VR</b> inside to step in.</p>
   </header>
   <section class="grid" id="grid" aria-label="Homescapes"></section>
-  <footer>Best in the <b>Meta Quest Browser</b>. Scenes are 20–30 MB, so the first load takes a few seconds. Sound starts after your first tap.</footer>
+  <footer>Best in the <b>Meta Quest Browser</b>. Scenes are 20–100 MB, so the first load can take a little while. Sound starts after your first tap.</footer>
 </main>
 <script>
 const grid = document.getElementById('grid');
@@ -62,9 +62,68 @@ function card(s){
   const go = document.createElement('div'); go.className = 'go'; go.textContent = 'Open';
   body.append(h, p, tags, go); a.append(img, body); return a;
 }
-fetch('scenes.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(list => { if (!list.length) throw new Error('empty'); list.forEach(s => grid.appendChild(card(s))); })
-  .catch(() => { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'The scene list could not be loaded. Check that scenes.json sits next to this page.'; grid.appendChild(d); });
+// Every scene this site knows about. Only scenes whose folder is actually on the site are shown,
+// so the list keeps working whichever order the scene folders and scenes.json were uploaded in.
+const KNOWN = [
+ {
+  "name": "Neon Loft",
+  "path": "neon-loft/",
+  "thumb": "thumbs/neon-loft.jpg",
+  "description": "A cyberpunk loft above a rain-soaked megacity. Neon, an arcade corner, a holo table and a desk of live screens inside; trains, hover traffic and rotating ads outside.",
+  "alt": "A dark loft lit by pink and cyan light strips, with an arcade cabinet and a floor-to-ceiling window over a neon city at night",
+  "tags": [
+   "Night / day",
+   "Rain",
+   "Sound"
+  ]
+ },
+ {
+  "name": "Emberwick Tower",
+  "path": "emberwick/",
+  "thumb": "thumbs/emberwick.jpg",
+  "description": "A firelit castle-tower common room: a cat asleep on the hearth, a chess set that plays itself, a quill writing on its own and lanterns drifting overhead, with snow at the arched windows.",
+  "alt": "A round stone tower room with a fireplace, bookshelves and arched windows",
+  "tags": [
+   "Night / day",
+   "Snow",
+   "Music"
+  ]
+ },
+ {
+  "name": "Skyline Penthouse",
+  "path": "skyline-penthouse/",
+  "thumb": "thumbs/skyline-penthouse.jpg",
+  "description": "A glass-cornered penthouse high above Manhattan: Central Park in autumn on one side, the Midtown skyline on the other. Fireplace, grand piano and bar inside; a terrace with a fire pit, festoon lights and a cedar hot tub outside.",
+  "alt": "A warm modern living room with a floor-to-ceiling glass corner overlooking Central Park and the Manhattan skyline",
+  "tags": [
+   "Night / day",
+   "Terrace",
+   "Music"
+  ]
+ },
+ {
+  "name": "Orbital Lounge",
+  "path": "orbital-lounge/",
+  "thumb": "thumbs/orbital-lounge.jpg",
+  "description": "A warm hotel lounge in orbit. Earth turns below a curved glass wall and a glass floor: sunlit oceans and cloud on the day side, city lights and lightning on the night side. Curved sofa, hologram globe, bar, plant wall, telescope and a helper drone inside.",
+  "alt": "A lounge with a curved sofa and a glass canopy looking down on Earth from orbit",
+  "tags": [
+   "Day side / night side",
+   "Glass floor",
+   "Music"
+  ]
+ }
+];
+const exists = p => fetch(p + 'index.html', { method: 'HEAD' }).then(r => r.ok).catch(() => false);
+(async () => {
+  let list = []; try { const r = await fetch('scenes.json'); if (r.ok) list = await r.json(); } catch (e) {}
+  const by = new Map(); KNOWN.forEach(s => by.set(s.path, s)); list.forEach(s => by.set(s.path, Object.assign({}, by.get(s.path) || {}, s)));
+  const order = [...new Set([...KNOWN.map(s => s.path), ...list.map(s => s.path)])];
+  const ok = await Promise.all(order.map(exists));
+  const show = order.filter((p, i) => ok[i]).map(p => by.get(p));
+  if (!show.length){ const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No scenes were found next to this page yet.'; grid.appendChild(d); return; }
+  show.forEach(s => { const c = card(s); const im = c.querySelector('img'); im.onerror = () => { im.style.visibility = 'hidden'; }; grid.appendChild(c); });
+})();
 </script>
 </body>
 </html>

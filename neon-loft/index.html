@@ -31,6 +31,8 @@ h1{margin:0;font-family:var(--display);font-weight:700;font-size:clamp(24px,3.6v
 .hud button:focus-visible,#credits button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .hud button.primary{font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:.12em;text-transform:uppercase;background:var(--pink);color:#12041a;border-color:var(--pink);box-shadow:0 0 22px rgba(255,63,210,.45)}
 .hud button.primary:disabled{background:var(--panel);color:var(--dim);border-color:var(--line);box-shadow:none;cursor:default}
+.vol{display:flex;align-items:center;gap:8px;font:500 12px/1 var(--mono);letter-spacing:.06em;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:6px 12px;min-height:36px;box-sizing:border-box}
+.vol input{width:110px;max-width:30vw;accent-color:var(--pink)}
 .note{flex:1 1 240px;min-width:0;margin:0;font-size:11px;line-height:1.5;color:var(--dim)}
 .note b{color:var(--ink);font-weight:500}
 #loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--void);font:500 11px var(--mono);letter-spacing:.2em;color:var(--dim);text-transform:uppercase;padding-inline:16px;text-align:center}
@@ -46,7 +48,7 @@ h1{margin:0;font-family:var(--display);font-weight:700;font-size:clamp(24px,3.6v
 
 <div id="stage"></div>
 <header class="tag">
-  <span class="eyebrow">Homescape 01 · v4</span>
+  <span class="eyebrow">Homescape 01 · v5</span>
   <h1>Neon Loft</h1>
   <p id="clock">--:--</p>
 </header>
@@ -55,13 +57,17 @@ h1{margin:0;font-family:var(--display);font-weight:700;font-size:clamp(24px,3.6v
   <button id="mode" type="button">Switch to day</button>
   <button id="rain" type="button">Rain: on</button>
   <button id="sound" type="button">Sound: off</button>
+  <button id="music" type="button">Music: on</button>
+  <button id="next" type="button">Next track</button>
+  <label class="vol">Music volume <input id="vol" type="range" min="0" max="100" step="5" value="70"></label>
   <button id="creditsBtn" type="button">Credits</button>
   <button type="button" onclick="location.href='../'">All homescapes</button>
-  <p id="note" class="note">Drag to look, <b>W A S D</b> to walk. In VR: left stick walks; right stick forward aims a teleport (release to jump), sideways turns; <b>A/X</b> day/night, <b>B/Y</b> rain, or point at the floating panel.</p>
+  <p id="note" class="note">Drag to look, <b>W A S D</b> to walk. In VR: left stick walks; right stick forward aims a teleport (release to jump), sideways turns; <b>A/X</b> day/night, <b>B/Y</b> rain, or point at the floating panel (it also has the music controls).</p>
 </nav>
 <div id="credits" hidden><div>
   <p><b>Neon Loft</b>. City and apartment modelled, lit and rendered with Blender/Cycles; the lighting is baked.</p>
-  <p>Some furniture and props come from the Khronos glTF Sample Assets: Glam Velvet Sofa, Iridescence Lamp (Eric Chadwick / Wayfair, CC BY 4.0); Sheen Chair (Wayfair, CC0); Diffuse Transmission Plant (Rico Cilliers, Eric Chadwick / DGG, CC BY 4.0); Damaged Helmet (theblueturtle_, ctxwing, CC BY-NC 4.0); BoomBox (Microsoft, CC0); Teacup (Rico Cilliers, Poly Haven, Eric Chadwick, CC0). Everything else, including the billboards and the music, is original.</p>
+  <p>Some furniture and props come from the Khronos glTF Sample Assets: Glam Velvet Sofa, Iridescence Lamp (Eric Chadwick / Wayfair, CC BY 4.0); Sheen Chair (Wayfair, CC0); Diffuse Transmission Plant (Rico Cilliers, Eric Chadwick / DGG, CC BY 4.0); Damaged Helmet (theblueturtle_, ctxwing, CC BY-NC 4.0); BoomBox (Microsoft, CC0); Teacup (Rico Cilliers, Poly Haven, Eric Chadwick, CC0). Everything else, including the billboards, is original.</p>
+  <p>Music: Lofi Coffee Shop (Alex Morgan); Lofi Moon Light (Ornave); Lofi Beat, Tokyo Lofi, Vintage Lofi and Lofi Synthwave (ZephiraMusic); Good Night (FASSounds); Lofi Study (The_Mountain); Lofi Vlog (VelarioMusic).</p>
   <button id="creditsClose" type="button">Close</button>
 </div></div>
 <div id="loading"><span id="loadText">Loading the city</span><div class="bar"><i id="loadBar"></i></div></div>
@@ -89,7 +95,11 @@ addEventListener('error', e => { $('loadText').textContent = 'Something went wro
 addEventListener('unhandledrejection', e => { $('loadText').textContent = 'Could not load: ' + (e.reason && e.reason.message || e.reason || 'error'); });
 
 /* ================= state ================= */
-const state = { rain: store.get('rain', true), sound: store.get('sound', true) };
+const state = { rain: store.get('rain', true), sound: store.get('sound', true), music: store.get('music', true), vol: store.get('vol', 0.7) };
+// playlist: file, title, artist, gain in dB that brings each track to the same loudness (-15 LUFS)
+const TRACKS = [['lofi-coffee-shop.mp3', 'Lofi Coffee Shop', 'Alex Morgan', -4.3], ['lofi-moon-light.mp3', 'Lofi Moon Light', 'Ornave', -0.1], ['lofi-beat.mp3', 'Lofi Beat', 'ZephiraMusic', -1.1],
+  ['tokyo-lofi.mp3', 'Tokyo Lofi', 'ZephiraMusic', -0.3], ['vintage-lofi.mp3', 'Vintage Lofi', 'ZephiraMusic', -0.8], ['good-night.mp3', 'Good Night', 'FASSounds', -6.7],
+  ['lofi-study.mp3', 'Lofi Study', 'The_Mountain', -6.0], ['lofi-vlog.mp3', 'Lofi Vlog', 'VelarioMusic', -0.9], ['lofi-synthwave.mp3', 'Lofi Synthwave', 'ZephiraMusic', -2.7]];
 let targetDay = store.get('day', false) ? 1 : 0; const dayTarget = () => targetDay === 1;
 let dayMix = targetDay, rainMix = state.rain ? 1 : 0;
 
@@ -297,10 +307,13 @@ mkScreen('E_mon2', 384, 676, (g, W, H, t) => {
 mkScreen('E_mon3', 384, 252, (g, W, H, t) => {
   const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#1a0620'); gr.addColorStop(1, '#070512'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   const ag = g.createLinearGradient(20, 20, 150, 150); ag.addColorStop(0, '#ff5fc8'); ag.addColorStop(1, '#ffb347'); g.fillStyle = ag; g.fillRect(20, 20, 130, 130); g.fillStyle = '#12041a'; g.beginPath(); g.arc(85, 85, 34, 0, 6.283); g.fill(); g.fillStyle = '#ffb347'; g.beginPath(); g.arc(85, 85, 8, 0, 6.283); g.fill();
-  g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#f3efff'; g.font = '700 28px ' + DISP; g.fillText('NIGHT DRIVE', 168, 60); g.fillStyle = '#c9a0d8'; g.font = '500 15px ' + MONO; g.fillText('KANA KANA', 168, 86);
-  for (let i = 0; i < 14; i++){ const h = 6 + 44 * Math.abs(Math.sin(t * (2 + i * 0.37) + i)); g.fillStyle = '#7ff5ff'; g.fillRect(168 + i * 14, 150 - h, 9, h); }
-  const p = (t * 0.012) % 1; g.fillStyle = '#3a2a4a'; g.fillRect(20, 190, W - 40, 6); g.fillStyle = '#ff5fc8'; g.fillRect(20, 190, (W - 40) * p, 6); g.beginPath(); g.arc(20 + (W - 40) * p, 193, 8, 0, 6.283); g.fill();
-  g.fillStyle = '#c9a0d8'; g.fillText('▶  ' + Math.floor(p * 4) + ':' + String(Math.floor(p * 240) % 60).padStart(2, '0') + ' / 4:00', 20, 232);
+  const tr = Sound.cur >= 0 ? TRACKS[Sound.cur] : null, el = Sound.musicEl, playing = !!(tr && el && !el.paused);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#f3efff'; let fs = 28; const title = tr ? tr[1].toUpperCase() : 'NO TRACK'; do { g.font = '700 ' + fs + 'px ' + DISP; fs -= 2; } while (g.measureText(title).width > 200 && fs > 12);
+  g.fillText(title, 168, 60); g.fillStyle = '#c9a0d8'; g.font = '500 15px ' + MONO; g.fillText(tr ? tr[2] : 'sound is off', 168, 86);
+  for (let i = 0; i < 14; i++){ const h = playing ? 6 + 44 * Math.abs(Math.sin(t * (2 + i * 0.37) + i)) : 4; g.fillStyle = '#7ff5ff'; g.fillRect(168 + i * 14, 150 - h, 9, h); }
+  const dur = el && isFinite(el.duration) && el.duration > 0 ? el.duration : 0, cur = el ? el.currentTime : 0, p = dur ? Math.min(1, cur / dur) : 0, mmss = v => Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0');
+  g.fillStyle = '#3a2a4a'; g.fillRect(20, 190, W - 40, 6); g.fillStyle = '#ff5fc8'; g.fillRect(20, 190, (W - 40) * p, 6); g.beginPath(); g.arc(20 + (W - 40) * p, 193, 8, 0, 6.283); g.fill();
+  g.fillStyle = '#c9a0d8'; g.fillText((playing ? '▶  ' : 'Ⅱ  ') + mmss(cur) + ' / ' + mmss(dur), 20, 232);
 });
 const CRIT = [['...XXXXXX...', '..XXXXXXXX..', '.XXXX..XXXX.', '.XXXX..XXXX.', '.XXXXXXXXXX.', '..XXXXXXXX..', '..X.X..X.X..', '.X..X..X..X.'], ['.X........X.', '.XXXXXXXXXX.', '.X.XX..XX.X.', '.X.XX..XX.X.', '.XXXXXXXXXX.', '.XX.X..X.XX.', '.XXXXXXXXXX.', '..XX....XX..']];
 mkScreen('E_arc', 320, 260, (g, W, H, t) => {
@@ -593,20 +606,28 @@ const holo = new THREE.Group(); holo.position.set(-2.2, 0.41, 1.0); scene.add(ho
 
 /* ================= VR control panel ================= */
 const panel = new THREE.Group(); panel.position.set(1.15, 1.12, -0.9); panel.lookAt(0, 1.45, 0.3); scene.add(panel);
-panel.add(new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.38, 0.012, 2, 0.01), new THREE.MeshBasicMaterial({ color: '#07070c', transparent: true, opacity: 0.82, fog: false })));
+panel.add(new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.60, 0.012, 2, 0.01), new THREE.MeshBasicMaterial({ color: '#07070c', transparent: true, opacity: 0.82, fog: false })));
 const interactables = [];
 { const c = mkCanvas(512, 64), g = c.getContext('2d'); g.fillStyle = '#7ff5ff'; g.font = '500 24px "Martian Mono", monospace'; g.textBaseline = 'middle'; g.fillText('LOFT CONTROL', 18, 32);
-  const t = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.0525), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, toneMapped: false, fog: false })); t.position.set(0, 0.145, 0.008); panel.add(t); }
-function vrButton(y, getLabel, onSelect){ const c = mkCanvas(512, 112), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.092), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, fog: false }));
-  m.position.set(0, y, 0.008); panel.add(m); m.userData = { onSelect, hover: false, draw(){ const g = c.getContext('2d'); g.clearRect(0, 0, 512, 112); const [a, b, hot] = getLabel();
-    g.fillStyle = m.userData.hover ? 'rgba(127,245,255,.22)' : 'rgba(255,255,255,.05)'; g.fillRect(4, 4, 504, 104); g.strokeStyle = hot ? '#ff3fd2' : 'rgba(160,140,255,.5)'; g.lineWidth = 4; g.strokeRect(4, 4, 504, 104);
-    g.fillStyle = '#ece8ff'; g.font = '700 44px "Chakra Petch", sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(a, 26, 58); g.fillStyle = hot ? '#ff3fd2' : '#9a93c4'; g.font = '500 24px "Martian Mono", monospace'; g.textAlign = 'right'; g.fillText(b, 486, 58); t.needsUpdate = true; } };
-  m.userData.draw(); interactables.push(m); return m; }
-vrButton(0.06, () => [dayTarget() ? 'NIGHT' : 'DAY', 'switch', false], () => toggleMode());
-vrButton(-0.045, () => ['RAIN', state.rain ? 'on' : 'off', state.rain], () => toggleRain());
-vrButton(-0.15, () => ['SOUND', state.sound ? 'on' : 'off', state.sound], () => toggleSound());
-const redrawPanel = () => interactables.forEach(m => m.userData.draw());
+  const t = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.0525), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, toneMapped: false, fog: false })); t.position.set(0, 0.255, 0.008); panel.add(t); }
+function vrButton(y, getLabel, onSelect, x = 0, w = 0.42){ const cw = Math.round(512 * w / 0.42), c = mkCanvas(cw, 112), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.092), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, fog: false }));
+  m.position.set(x, y, 0.008); panel.add(m); m.userData = { onSelect, hover: false, draw(){ const g = c.getContext('2d'); g.clearRect(0, 0, cw, 112); const [a, b, hot] = getLabel();
+    g.fillStyle = m.userData.hover && onSelect ? 'rgba(127,245,255,.22)' : 'rgba(255,255,255,.05)'; g.fillRect(4, 4, cw - 8, 104); g.strokeStyle = hot ? '#ff3fd2' : 'rgba(160,140,255,.5)'; g.lineWidth = 4; g.strokeRect(4, 4, cw - 8, 104);
+    g.fillStyle = '#ece8ff'; g.font = '700 44px "Chakra Petch", sans-serif'; g.textBaseline = 'middle';
+    if (b === null){ g.textAlign = 'center'; g.fillText(a, cw / 2, 58); }
+    else { g.textAlign = 'left'; g.fillText(a, 26, 58); g.fillStyle = hot ? '#ff3fd2' : '#9a93c4'; g.font = '500 24px "Martian Mono", monospace'; g.textAlign = 'right'; g.fillText(b, cw - 26, 58); } t.needsUpdate = true; } };
+  m.userData.draw(); if (onSelect) interactables.push(m); else displays.push(m); return m; }
+const displays = [];
+vrButton(0.17, () => [dayTarget() ? 'NIGHT' : 'DAY', 'switch', false], () => toggleMode());
+vrButton(0.065, () => ['RAIN', state.rain ? 'on' : 'off', state.rain], () => toggleRain());
+vrButton(-0.04, () => ['SOUND', state.sound ? 'on' : 'off', state.sound], () => toggleSound());
+vrButton(-0.145, () => ['MUSIC', state.music ? 'on' : 'off', state.music], () => toggleMusic(), -0.07, 0.28);
+vrButton(-0.145, () => ['NEXT', null, false], () => nextTrack(), 0.145, 0.13);
+vrButton(-0.25, () => ['–', null, false], () => setVol(state.vol - 0.1), -0.165, 0.09);
+vrButton(-0.25, () => ['VOL', Math.round(state.vol * 100) + '%', false], null, 0, 0.22);
+vrButton(-0.25, () => ['+', null, false], () => setVol(state.vol + 0.1), 0.165, 0.09);
+const redrawPanel = () => { interactables.forEach(m => m.userData.draw()); displays.forEach(m => m.userData.draw()); };
 const controllers = [], raycaster = new THREE.Raycaster(), tmpM = new THREE.Matrix4();
 for (let i = 0; i < 2; i++){ const c = renderer.xr.getController(i); rig.add(c);
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: '#7ff5ff', transparent: true, opacity: 0.7, toneMapped: false, fog: false }));
@@ -646,7 +667,7 @@ function tpEnd(jump, gp){ TP.arc.visible = TP.ring.visible = false; TP.aim = fal
 window.__tpTest = (defl, ang) => { const o = new THREE.Object3D(); o.position.set(0.25, 1.05, -0.3); o.rotation.y = ang; rig.add(o); o.updateMatrixWorld(true); tpUpdate(o, defl, 0); };
 
 /* ================= audio ================= */
-const Sound = { ctx: null,
+const Sound = { ctx: null, cur: -1, order: [], fails: 0,
   start(){ const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; if (this.ctx){ this.ctx.resume(); this.apply(); return; }
     const ctx = this.ctx = new AC(), sr = ctx.sampleRate; const master = this.master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
     const glassF = this.glass = ctx.createBiquadFilter(); glassF.type = 'lowpass'; glassF.frequency.value = 1700; glassF.Q.value = 0.4; glassF.connect(master);
@@ -656,19 +677,24 @@ const Sound = { ctx: null,
     const loop = b => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.start(0, Math.random() * 3); return s; };
     const bq = (t, f, q = 0.7) => { const n = ctx.createBiquadFilter(); n.type = t; n.frequency.value = f; n.Q.value = q; return n; }; const g = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
     this.rainG = g(0); loop(this.white).connect(bq('highpass', 500)).connect(bq('lowpass', 4800)).connect(this.rainG).connect(master);
-    const gust = ctx.createOscillator(); gust.frequency.value = 0.06; const gg = g(0.05); gust.connect(gg).connect(this.rainG.gain); gust.start();
+    const gust = ctx.createOscillator(); gust.frequency.value = 0.06; const gg = this.gustG = g(0); gust.connect(gg).connect(this.rainG.gain); gust.start();   // gusts only while it rains
     this.patG = g(0); loop(this.white).connect(bq('bandpass', 2800, 1.5)).connect(this.patG).connect(master);
-    // lofi from the two speakers on the console (left channel on the speaker to your left as you face them), plus a little room level
-    const el = this.musicEl = new Audio(A + 'lofi.mp3'); el.loop = true; el.preload = 'auto';
-    const msrc = ctx.createMediaElementSource(el), split = ctx.createChannelSplitter(2); this.musG = g(0); msrc.connect(this.musG); this.musG.connect(split);
+    // playlist from the two speakers on the console (left channel on the speaker to your left as you face them), plus a little room level
+    const el = this.musicEl = new Audio(); el.preload = 'auto';
+    el.addEventListener('ended', () => this.next()); el.addEventListener('playing', () => { this.fails = 0; });
+    el.addEventListener('error', () => { if (++this.fails < TRACKS.length) setTimeout(() => this.next(), 800); });
+    const msrc = ctx.createMediaElementSource(el), split = ctx.createChannelSplitter(2); this.trkG = g(1); this.musG = g(0); msrc.connect(this.trkG).connect(this.musG); this.musG.connect(split);
     [[0, -0.03], [1, -1.47]].forEach(([ch, x]) => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 2.6; p.rolloffFactor = 1; p.maxDistance = 40;
       if (p.positionX){ p.positionX.value = x; p.positionY.value = 0.92; p.positionZ.value = 4.36; } else p.setPosition(x, 0.92, 4.36); split.connect(p, ch); p.connect(master); });
     this.musG.connect(g(0.2)).connect(master);
-    this.apply(); },
-  apply(){ if (!this.ctx) return; const t = this.ctx.currentTime, on = state.sound ? 1 : 0, d = dayTarget() ? 1 : 0, r = state.rain ? 1 : 0;
-    this.master.gain.setTargetAtTime(0.9 * on, t, 0.6); this.rainG.gain.setTargetAtTime(0.13 * r, t, 1.2); this.patG.gain.setTargetAtTime(0.04 * r, t, 1.2);
-    this.musG.gain.setTargetAtTime(0.75, t, 0.8); if (on) this.musicEl.play().catch(() => {}); else this.musicEl.pause(); },
-  mover(kind){ if (!this.ctx || this.ctx.state !== 'running') return null; const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createPanner(); const tr = kind === 'train';
+    this.next(); },
+  next(){ if (!this.musicEl) return; if (!this.order.length){ this.order = TRACKS.map((_, i) => i).sort(() => Math.random() - 0.5); if (this.order[this.order.length - 1] === this.cur && TRACKS.length > 1) this.order.reverse(); }
+    this.cur = this.order.pop(); const tr = TRACKS[this.cur]; this.trkG.gain.value = Math.pow(10, tr[3] / 20); this.musicEl.src = A + tr[0]; this.apply(); },
+  apply(){ if (!this.ctx) return; const t = this.ctx.currentTime, on = state.sound ? 1 : 0, r = state.rain ? 1 : 0, mus = state.music ? 1 : 0;
+    this.master.gain.setTargetAtTime(0.9 * on, t, 0.6); this.rainG.gain.setTargetAtTime(0.13 * r, t, 1.2); this.patG.gain.setTargetAtTime(0.04 * r, t, 1.2); this.gustG.gain.setTargetAtTime(0.05 * r, t, 1.2);
+    this.musG.gain.setTargetAtTime(mus * 1.5 * state.vol * state.vol, t, 0.25); if (on && mus) this.musicEl.play().catch(() => {}); else this.musicEl.pause(); },
+  mover(){ return null; },   // pass-by noise for trains and hover cars is off: with rain off you hear music only
+  moverOld(kind){ if (!this.ctx || this.ctx.state !== 'running') return null; const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createPanner(); const tr = kind === 'train';
     p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = tr ? 90 : 6; p.rolloffFactor = 1.1; s.buffer = tr ? this.brown : this.white; s.loop = true;
     f.type = tr ? 'lowpass' : 'bandpass'; f.frequency.value = tr ? 260 : 400; f.Q.value = 1; g.gain.value = 0;
     const o = c.createOscillator(); o.type = tr ? 'sine' : 'sawtooth'; o.frequency.value = tr ? 190 : 70; const og = c.createGain(); og.gain.value = tr ? 0.05 : 0.25; o.connect(og).connect(tr ? g : f);
@@ -682,12 +708,17 @@ let flySnd = null;
 
 /* ================= toggles / HUD ================= */
 function syncHud(){ $('mode').textContent = dayTarget() ? 'Switch to night' : 'Switch to day'; $('rain').textContent = 'Rain: ' + (state.rain ? 'on' : 'off');
-  $('sound').textContent = 'Sound: ' + (state.sound ? (Sound.ctx && Sound.ctx.state === 'running' ? 'on' : 'on, tap to start') : 'off'); redrawPanel(); }
+  $('sound').textContent = 'Sound: ' + (state.sound ? (Sound.ctx && Sound.ctx.state === 'running' ? 'on' : 'on, tap to start') : 'off');
+  $('music').textContent = 'Music: ' + (state.music ? 'on' : 'off'); $('vol').value = Math.round(state.vol * 100); redrawPanel(); }
+function toggleMusic(){ state.music = !state.music; store.set('music', state.music); Sound.apply(); syncHud(); }
+function setVol(v){ state.vol = Math.round(THREE.MathUtils.clamp(v, 0, 1) * 20) / 20; store.set('vol', state.vol); Sound.apply(); syncHud(); }
+function nextTrack(){ if (!state.music){ state.music = true; store.set('music', true); } Sound.next(); syncHud(); }
 function toggleMode(){ targetDay = dayTarget() ? 0 : 1; store.set('day', targetDay === 1); Sound.apply(); syncHud(); }
 function toggleRain(){ state.rain = !state.rain; store.set('rain', state.rain); Sound.apply(); syncHud(); }
 function toggleSound(){ state.sound = !state.sound; store.set('sound', state.sound); if (state.sound) Sound.start(); Sound.apply(); syncHud(); }
 function wake(){ if (state.sound){ Sound.start(); setTimeout(syncHud, 200); } }
 $('mode').onclick = () => { wake(); toggleMode(); }; $('rain').onclick = () => { wake(); toggleRain(); }; $('sound').onclick = () => { toggleSound(); wake(); };
+$('music').onclick = () => { wake(); toggleMusic(); }; $('next').onclick = () => { wake(); nextTrack(); }; $('vol').oninput = e => { setVol(e.target.value / 100); };
 $('creditsBtn').onclick = () => { $('credits').hidden = false; }; $('creditsClose').onclick = () => { $('credits').hidden = true; };
 renderer.domElement.addEventListener('pointerdown', wake, { once: true });
 let yaw = 0, pitch = -0.02, drag = null; const keys = {};
@@ -740,7 +771,7 @@ renderer.setAnimationLoop(() => {
   dayMix += (targetDay - dayMix) * Math.min(1, dt * 1.1); if (Math.abs(targetDay - dayMix) < 0.002) dayMix = targetDay;
   rainMix += ((state.rain ? 1 : 0) - rainMix) * Math.min(1, dt * 0.9);
   applyMix(dayMix);
-  const xr = renderer.xr.isPresenting; panel.visible = xr; if (!xr && TP.aim) tpEnd(false);
+  const xr = renderer.xr.isPresenting; panel.visible = xr || !!window.__panelShow; if (!xr && TP.aim) tpEnd(false);
   U.uPx.value = xr ? 1000 : innerHeight * renderer.getPixelRatio() * 0.6;
   if (!xr){ camera.rotation.set(pitch, yaw, 0); const mx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), mz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0); if (mx || mz) moveRig(mx * 1.6, mz * 1.6, dt); }
   if (fanHub) fanHub.rotation.y -= dt * 1.9;

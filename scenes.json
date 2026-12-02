@@ -22,5 +22,29 @@
       "Snow",
       "Music"
     ]
+  },
+  {
+    "name": "Skyline Penthouse",
+    "path": "skyline-penthouse/",
+    "thumb": "thumbs/skyline-penthouse.jpg",
+    "description": "A glass-cornered penthouse high above Manhattan: Central Park in autumn on one side, the Midtown skyline on the other. Fireplace, grand piano and bar inside; a terrace with a fire pit, festoon lights and a cedar hot tub outside.",
+    "alt": "A warm modern living room with a floor-to-ceiling glass corner overlooking Central Park and the Manhattan skyline",
+    "tags": [
+      "Night / day",
+      "Terrace",
+      "Music"
+    ]
+  },
+  {
+    "name": "Orbital Lounge",
+    "path": "orbital-lounge/",
+    "thumb": "thumbs/orbital-lounge.jpg",
+    "description": "A warm hotel lounge in orbit. Earth turns below a curved glass wall and a glass floor: sunlit oceans and cloud on the day side, city lights and lightning on the night side. Curved sofa, hologram globe, bar, plant wall, telescope and a helper drone inside.",
+    "alt": "A lounge with a curved sofa and a glass canopy looking down on Earth from orbit",
+    "tags": [
+      "Day side / night side",
+      "Glass floor",
+      "Music"
+    ]
   }
 ]
