@@ -47,7 +47,7 @@ h1{margin:0;font-family:var(--display);font-weight:600;font-size:clamp(26px,3.8v
 
 <div id="stage"></div>
 <header class="tag">
-  <span class="eyebrow">Homescape 03 · v1.1</span>
+  <span class="eyebrow">Homescape 03 · v1.2</span>
   <h1>Skyline Penthouse</h1>
   <p id="clock">--:--</p>
 </header>
@@ -506,13 +506,16 @@ const TP = { N: 26, aim: false, ok: false, hist: [], target: new THREE.Vector3()
   TP.arc = new THREE.Mesh(g, TP.mats[0]); TP.arc.frustumCulled = false; TP.arc.renderOrder = 60; TP.arc.visible = false; scene.add(TP.arc);
   TP.ring = new THREE.Group(); TP.ring.rotation.x = -Math.PI / 2; TP.ring.visible = false; scene.add(TP.ring);
   const r1 = new THREE.Mesh(new THREE.RingGeometry(0.21, 0.26, 56), TP.mats[1]), r2 = new THREE.Mesh(new THREE.CircleGeometry(0.21, 48), TP.mats[2]); r1.renderOrder = r2.renderOrder = 60; TP.ring.add(r1, r2); }
+// Teleport reach. A full push of the stick lands about 3.5 m away with the controller level; pointing the controller
+// down brings the circle closer, raising it reaches to about 4.5 m. (It used to be 8 m whichever way you pointed.)
+const tpReach = (m, tilt) => Math.max(0.5, (0.6 + Math.pow(m, 1.4) * 2.9) * Math.min(1.3, Math.max(0.3, 1 + tilt * 0.012)));
 function tpUpdate(ctrl, defl, t){
   TP.hist.push([t, defl]); while (t - TP.hist[0][0] > 0.2) TP.hist.shift(); let m = 0; for (const h of TP.hist) m = Math.max(m, h[1]);   // a quick release keeps the spot you had
-  const p0 = TP.p0, dir = TP.dir; ctrl.getWorldPosition(p0); ctrl.getWorldDirection(dir).negate(); dir.y = 0;
+  const p0 = TP.p0, dir = TP.dir; ctrl.getWorldPosition(p0); ctrl.getWorldDirection(dir).negate(); const tilt = Math.asin(Math.max(-1, Math.min(1, dir.y))) * 57.2958; dir.y = 0;
   if (dir.lengthSq() < 0.02){ camera.getWorldDirection(dir); dir.y = 0; } dir.normalize();
-  const Rr = 0.7 + Math.pow(m, 1.25) * 8.3, tx = p0.x + dir.x * Rr, tz = p0.z + dir.z * Rr;
+  const Rr = tpReach(m, tilt), tx = p0.x + dir.x * Rr, tz = p0.z + dir.z * Rr;
   TP.ok = walkable(tx, tz) && !blocked(tx, tz); TP.target.set(tx, 0, tz);
-  const h = 0.1 + 0.11 * Math.hypot(tx - p0.x, tz - p0.z), cam = TP.cam, a = TP.a, b = TP.b, c = TP.c; camera.getWorldPosition(cam);
+  const D = Math.hypot(tx - p0.x, tz - p0.z), h = Math.min(0.15 + 0.22 * D, Math.max(0.05 + 0.05 * D, (D * Math.tan(tilt / 57.2958) + p0.y - 0.02) / 4)), cam = TP.cam, a = TP.a, b = TP.b, c = TP.c; camera.getWorldPosition(cam);
   for (let i = 0; i <= TP.N; i++){ const s = i / TP.N; a.set(lerp(p0.x, tx, s), lerp(p0.y, 0.02, s) + 4 * h * s * (1 - s), lerp(p0.z, tz, s));
     b.set(tx - p0.x, 0.02 - p0.y + 4 * h * (1 - 2 * s), tz - p0.z); c.subVectors(a, cam); b.cross(c).normalize().multiplyScalar(0.007 + 0.004 * s);
     TP.pos.set([a.x - b.x, a.y - b.y, a.z - b.z, a.x + b.x, a.y + b.y, a.z + b.z], i * 6); }
@@ -522,7 +525,7 @@ function tpUpdate(ctrl, defl, t){
 function tpEnd(jump, gp){ TP.arc.visible = TP.ring.visible = false; TP.aim = false; TP.hist.length = 0; if (!jump || !TP.ok) return;
   camera.getWorldPosition(TP.cam); rig.position.x += TP.target.x - TP.cam.x; rig.position.z += TP.target.z - TP.cam.z;
   try{ const hp = gp && gp.hapticActuators && gp.hapticActuators[0]; if (hp && hp.pulse) hp.pulse(0.45, 35); }catch(e){} }
-window.__tpTest = (defl, ang) => { const o = new THREE.Object3D(); o.position.set(0.25, 1.05, -0.3); o.rotation.y = ang; rig.add(o); o.updateMatrixWorld(true); tpUpdate(o, defl, 0); };
+window.__tpTest = (defl, ang, tilt) => { const o = new THREE.Object3D(); o.position.set(0.25, 1.05, -0.3); o.rotation.set(tilt || 0, ang, 0, 'YXZ'); rig.add(o); o.updateMatrixWorld(true); TP.hist.length = 0; tpUpdate(o, defl, 0); rig.remove(o); return [TP.ok, +TP.target.x.toFixed(2), +TP.target.z.toFixed(2)]; };
 
 /* ================= audio: lofi from the bookcase speakers, a soft crackle at the fires ================= */
 const SPK = roomData.speakers.map(s => B2T(s[0], s[1], s[2]));
@@ -577,6 +580,9 @@ vrButton(0, -0.155, 0.14, () => [Math.round(state.vol * 100) + '%', '', false], 
 vrButton(0.15, -0.155, 0.14, () => ['Vol +', '', false], () => setVol(state.vol + 0.1));
 vrButton(0, -0.235, 0.44, () => ['Next track', '', false], () => Sound.next(true)).scale.y = 0.62;
 const redrawPanel = () => interactables.forEach(m => m.userData.draw());
+// Draw order: the dark backdrop always goes down before the title and buttons. Without this the headset sorts them by
+// distance as your head moves, and a button drawn before the backdrop loses it and looks washed out.
+panel.children.forEach((m, i) => { m.renderOrder = i ? 41 : 40; });
 function placePanel(){   // to the right of wherever you are standing, turned toward you
   const p = new THREE.Vector3(), f = new THREE.Vector3(); camera.getWorldPosition(p); camera.getWorldDirection(f); f.y = 0; f.normalize(); const r = new THREE.Vector3(-f.z, 0, f.x);
   panel.position.set(p.x + f.x * 0.75 + r.x * 0.62, 1.08, p.z + f.z * 0.75 + r.z * 0.62); panel.lookAt(p.x, 1.4, p.z);
@@ -645,13 +651,13 @@ function moveRig(dx, dz, dt){   // head-relative metres per second: +dx right, -
   if (walkable(tmpV.x + sx, tmpV.z + sz)){ rig.position.x += sx; rig.position.z += sz; }
   else if (walkable(tmpV.x + sx, tmpV.z)) rig.position.x += sx; else if (walkable(tmpV.x, tmpV.z + sz)) rig.position.z += sz;
 }
-applyMix(dayMix); syncHud(); placePanel(); $('loading').hidden = true; window.__ready = true;
+applyMix(dayMix); syncHud(); placePanel(); $('loading').hidden = true; window.__placePanel = placePanel; window.__ready = true;
 window.__setView = (y, p, x, z, day, fov) => { yaw = y; pitch = p; rig.position.set(x, 0, z); inMix = (z < 4.97) ? 1 : 0; targetDay = day ? 1 : 0; dayMix = targetDay; camera.fov = fov || 70; camera.updateProjectionMatrix(); };
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clk.getDelta(), 0.1), t = clk.elapsedTime; U.uTime.value = t;
   dayMix += (targetDay - dayMix) * Math.min(1, dt * 1.1); if (Math.abs(targetDay - dayMix) < 0.002) dayMix = targetDay;
   applyMix(dayMix);
-  const xr = renderer.xr.isPresenting; panel.visible = xr; if (!xr && TP.aim) tpEnd(false);
+  const xr = renderer.xr.isPresenting; panel.visible = xr || !!window.__panelShow; if (!xr && TP.aim) tpEnd(false);
   U.uPx.value = xr ? 1000 : innerHeight * renderer.getPixelRatio() * 0.6;
   if (!xr){ camera.rotation.set(pitch, yaw, 0); const mx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), mz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0); if (mx || mz) moveRig(mx * 2.2, mz * 2.2, dt); }
   camera.getWorldPosition(tmpV); U.uCamIn.value = (tmpV.z < 4.97 && tmpV.x < 6.47 && tmpV.z > -4.97) ? 1 : 0;
